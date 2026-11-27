@@ -1,0 +1,7 @@
+components: 22
+true_positive: 4485
+false_positive: 2072
+false_negative: 407
+precision: 0.6840018301052311
+recall: 0.9168029435813573
+f1: 0.7834745392610709
