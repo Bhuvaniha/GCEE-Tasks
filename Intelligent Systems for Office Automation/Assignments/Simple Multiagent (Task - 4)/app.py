@@ -1,25 +1,64 @@
+"""Streamlit user interface for the Smart Email Analyzer."""
+
+from __future__ import annotations
+
 import streamlit as st
 
-from workflow import analyze_email
+from workflow import run_analysis
 
-st.set_page_config(page_title="Smart Email Analyzer", page_icon="✉️", layout="centered")
+st.set_page_config(
+    page_title="Smart Email Analyzer",
+    page_icon="✉️",
+    layout="centered",
+)
+
+
+@st.cache_resource(show_spinner=False)
+def load_models():
+    """Load both Hugging Face pipelines once per Streamlit server process.
+
+    The underlying agents cache the pipelines as well, but this wrapper makes
+    the one-time loading behaviour explicit and prevents reloading on reruns.
+    """
+    from agents import get_classifier, get_generator
+
+    return get_classifier(), get_generator()
+
 
 if "email_text" not in st.session_state:
     st.session_state.email_text = ""
 if "result" not in st.session_state:
     st.session_state.result = None
+if "analyze_error" not in st.session_state:
+    st.session_state.analyze_error = ""
 
 
-def clear_results():
+def clear_results() -> None:
+    """Reset the input, results, and any previous error message."""
     st.session_state.email_text = ""
     st.session_state.result = None
     st.session_state.analyze_error = ""
 
 
+def priority_badge(priority: str) -> str:
+    """Return an HTML badge with a red, orange, or green background."""
+    colors = {
+        "High": "#d32f2f",    # red
+        "Medium": "#f57c00",  # orange
+        "Low": "#388e3c",     # green
+    }
+    color = colors.get(priority, "#616161")
+    return (
+        f'<span style="background-color:{color}; color:white; '
+        'padding:0.3rem 0.8rem; border-radius:0.5rem; '
+        f'font-weight:600;">{priority}</span>'
+    )
+
+
 st.title("Smart Email Analyzer")
 st.write(
     "Paste an email below to classify it, check its priority, and get a "
-    "suggested reply."
+    "suggested reply. Everything runs locally with Hugging Face models."
 )
 
 st.text_area(
@@ -29,27 +68,43 @@ st.text_area(
     placeholder="Paste your email content here...",
 )
 
-col1, col2 = st.columns(2)
-with col1:
+analyze_col, clear_col = st.columns(2)
+with analyze_col:
     analyze_clicked = st.button("Analyze Email", use_container_width=True)
-with col2:
-    st.button("Clear", use_container_width=True, on_click=clear_results)
+with clear_col:
+    st.button(
+        "Clear",
+        use_container_width=True,
+        on_click=clear_results,
+    )
 
 if analyze_clicked:
     st.session_state.analyze_error = ""
     email = st.session_state.email_text
+
     if not email.strip():
         st.session_state.result = None
-        st.session_state.analyze_error = "Please enter email content before analyzing."
+        st.session_state.analyze_error = (
+            "Please enter some email content before analyzing."
+        )
     else:
         try:
-            st.session_state.result = analyze_email(email)
+            # The first run may download the models; later runs use the cache.
+            with st.spinner(
+                "Loading models (the first run may download about 1 GB)..."
+            ):
+                load_models()
+
+            with st.spinner("Analyzing the email..."):
+                st.session_state.result = run_analysis(email)
         except Exception as error:
             st.session_state.result = None
-            st.session_state.analyze_error = f"Could not analyze the email: {error}"
+            st.session_state.analyze_error = (
+                f"Sorry, the email could not be analyzed: {error}"
+            )
 
 if st.session_state.get("analyze_error"):
-    st.error(st.session_state.analyze_error)
+    st.warning(st.session_state.analyze_error)
 
 result = st.session_state.result
 
@@ -58,30 +113,36 @@ if result:
     st.subheader("Analysis Results")
 
     category_col, priority_col = st.columns(2)
+
     with category_col:
         st.markdown("**Email Category**")
-        st.success(result.get("category", "Other"))
+        category = result.get("category", "Other")
+        confidence = result.get("confidence", 0.0)
+        try:
+            confidence_text = f"{float(confidence):.0%} confidence"
+        except (TypeError, ValueError):
+            confidence_text = "confidence unavailable"
+        st.success(f"{category} ({confidence_text})")
+
     with priority_col:
         st.markdown("**Priority Level**")
         priority = result.get("priority", "Low")
-        if priority == "High":
-            st.error(priority)
-        elif priority == "Medium":
-            st.warning(priority)
-        else:
-            st.info(priority)
+        st.markdown(priority_badge(priority), unsafe_allow_html=True)
 
     st.markdown("**Reason for Classification**")
-    st.info(result.get("classification_reason", ""))
+    st.info(result.get("classification_reason", "No reason available."))
 
     st.markdown("**Reason for Priority**")
-    st.info(result.get("priority_reason", ""))
+    st.info(result.get("priority_reason", "No reason available."))
 
     st.markdown("**Suggested Email Reply**")
     st.text_area(
         "Suggested reply",
         value=result.get("suggested_reply", ""),
-        height=200,
-        disabled=True,
+        height=220,
         label_visibility="collapsed",
+    )
+    st.caption(
+        "Reply generated by: "
+        f"{result.get('reply_source', 'Template fallback')}"
     )

@@ -1,2 +1,4 @@
-streamlit>=1.30.0
-langgraph>=0.2.0
+streamlit
+langgraph
+transformers<5
+torch
