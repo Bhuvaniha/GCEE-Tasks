@@ -41,9 +41,3 @@ streamlit run app.py
 ```
 
 Open the URL shown in the terminal (usually `http://localhost:8501`).
-
-## Notes
-
-- No API keys or paid services required.
-- On the first run, models are downloaded (~1 GB total) and cached locally; after that the app can run offline.
-- If a model cannot be loaded, the app falls back to keyword/template logic instead of crashing.
