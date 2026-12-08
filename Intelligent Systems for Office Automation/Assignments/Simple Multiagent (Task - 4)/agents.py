@@ -14,18 +14,13 @@ import re
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
-# Shared state type used by the agents. The LangGraph state definition lives in
-# workflow.py; using a plain dictionary here keeps this module import-safe.
 EmailState = Dict[str, Any]
 
-# Hugging Face models. Both run locally after the first download.
 CLASSIFIER_MODEL = "typeform/distilbert-base-uncased-mnli"
 GENERATOR_MODEL = "google/flan-t5-base"
 
-# Categories shown to the zero-shot classifier and used by the fallback.
 CATEGORIES = ["Work", "Personal", "Promotion", "Spam", "Academic", "Other"]
 
-# Keywords used by the fallback classifier and to explain model predictions.
 CATEGORY_KEYWORDS: Dict[str, List[str]] = {
     "Academic": [
         "student",
@@ -100,7 +95,6 @@ CATEGORY_KEYWORDS: Dict[str, List[str]] = {
     ],
 }
 
-# Priority rules. These deliberately match the specification exactly.
 HIGH_PRIORITY_KEYWORDS = [
     "urgent",
     "immediately",
@@ -121,8 +115,6 @@ MEDIUM_PRIORITY_KEYWORDS = [
     "please review",
 ]
 
-# Reply templates used whenever the generation model is unavailable or returns
-# an unusable answer. Each category has its own polite, professional reply.
 RESPONSE_TEMPLATES: Dict[str, str] = {
     "Work": (
         "Dear Sir/Madam,\n\n"
@@ -215,8 +207,6 @@ def _keyword_classification(text: str) -> Tuple[str, float, List[str]]:
     if not best_matches:
         return "Other", 0.0, []
 
-    # A small, understandable heuristic: more matched keywords means slightly
-    # more confidence, capped at 95%.
     confidence = min(0.95, 0.55 + 0.08 * len(best_matches))
     return best_category, round(confidence, 2), best_matches
 
@@ -232,7 +222,7 @@ def get_classifier() -> Optional[Any]:
         from transformers import pipeline
 
         return pipeline("zero-shot-classification", model=CLASSIFIER_MODEL)
-    except Exception as exc:  # Network, disk, dependency, or model errors.
+    except Exception as exc:
         logging.warning("Could not load classification model: %s", exc)
         return None
 
@@ -248,7 +238,7 @@ def get_generator() -> Optional[Any]:
         from transformers import pipeline
 
         return pipeline("text2text-generation", model=GENERATOR_MODEL)
-    except Exception as exc:  # Network, disk, dependency, or model errors.
+    except Exception as exc:
         logging.warning("Could not load generation model: %s", exc)
         return None
 
@@ -311,7 +301,6 @@ def classification_agent(state: EmailState) -> EmailState:
         except Exception as exc:
             logging.warning("Classification model failed: %s", exc)
 
-    # Fallback: keyword-based classification.
     category, confidence, related = _keyword_classification(email)
     if category == "Other":
         reason = (
@@ -428,7 +417,6 @@ def response_agent(state: EmailState) -> EmailState:
         except Exception as exc:
             logging.warning("Response generation model failed: %s", exc)
 
-    # Fallback: category-based templates.
     updated.update(
         {
             "suggested_reply": _template_reply(category, priority),

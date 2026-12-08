@@ -43,9 +43,9 @@ def clear_results() -> None:
 def priority_badge(priority: str) -> str:
     """Return an HTML badge with a red, orange, or green background."""
     colors = {
-        "High": "#d32f2f",    # red
-        "Medium": "#f57c00",  # orange
-        "Low": "#388e3c",     # green
+        "High": "#d32f2f",
+        "Medium": "#f57c00",
+        "Low": "#388e3c",
     }
     color = colors.get(priority, "#616161")
     return (
@@ -89,7 +89,6 @@ if analyze_clicked:
         )
     else:
         try:
-            # The first run may download the models; later runs use the cache.
             with st.spinner(
                 "Loading models (the first run may download about 1 GB)..."
             ):
