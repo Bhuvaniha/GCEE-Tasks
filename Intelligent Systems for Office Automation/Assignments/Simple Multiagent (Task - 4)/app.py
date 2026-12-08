@@ -1,5 +1,3 @@
-"""Streamlit user interface for the Smart Email Analyzer."""
-
 from __future__ import annotations
 
 import streamlit as st
@@ -15,11 +13,6 @@ st.set_page_config(
 
 @st.cache_resource(show_spinner=False)
 def load_models():
-    """Load both Hugging Face pipelines once per Streamlit server process.
-
-    The underlying agents cache the pipelines as well, but this wrapper makes
-    the one-time loading behaviour explicit and prevents reloading on reruns.
-    """
     from agents import get_classifier, get_generator
 
     return get_classifier(), get_generator()
@@ -34,14 +27,12 @@ if "analyze_error" not in st.session_state:
 
 
 def clear_results() -> None:
-    """Reset the input, results, and any previous error message."""
     st.session_state.email_text = ""
     st.session_state.result = None
     st.session_state.analyze_error = ""
 
 
 def priority_badge(priority: str) -> str:
-    """Return an HTML badge with a red, orange, or green background."""
     colors = {
         "High": "#d32f2f",
         "Medium": "#f57c00",

@@ -1,12 +1,3 @@
-"""Agents used by the Smart Email Analyzer.
-
-Each agent receives the shared state dictionary, adds its own results to it,
-and returns the updated state. The agents are intentionally independent:
-the classification agent can use a Hugging Face model or keyword fallback, the
-priority agent is fully rule-based, and the response agent can use a Hugging
-Face model or category-based templates.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -153,11 +144,6 @@ RESPONSE_TEMPLATES: Dict[str, str] = {
 
 
 def _find_keywords(text: str, keywords: List[str]) -> List[str]:
-    """Return the keywords or phrases that appear in ``text``.
-
-    Matching is case-insensitive and respects word boundaries, so ``free`` does
-    not match ``freedom``. Multi-word phrases such as ``final notice`` also work.
-    """
     lowered = text.lower()
     found: List[str] = []
     for keyword in keywords:
@@ -168,7 +154,6 @@ def _find_keywords(text: str, keywords: List[str]) -> List[str]:
 
 
 def _format_keyword_list(keywords: List[str]) -> str:
-    """Format a list of keywords as quoted prose, for example ``'a' and 'b'``."""
     quoted = [f"'{keyword}'" for keyword in keywords]
     if len(quoted) == 1:
         return quoted[0]
@@ -178,7 +163,6 @@ def _format_keyword_list(keywords: List[str]) -> str:
 
 
 def _all_matched_keywords(text: str) -> List[str]:
-    """Collect all category keywords found in the text, without duplicates."""
     matched: List[str] = []
     for keywords in CATEGORY_KEYWORDS.values():
         for keyword in _find_keywords(text, keywords):
@@ -188,11 +172,6 @@ def _all_matched_keywords(text: str) -> List[str]:
 
 
 def _keyword_classification(text: str) -> Tuple[str, float, List[str]]:
-    """Classify an email using keyword counts as a fallback.
-
-    Returns the best category, a simple confidence estimate, and the keywords
-    that supported the decision.
-    """
     matches_by_category = {
         category: _find_keywords(text, keywords)
         for category, keywords in CATEGORY_KEYWORDS.items()
@@ -213,11 +192,6 @@ def _keyword_classification(text: str) -> Tuple[str, float, List[str]]:
 
 @lru_cache(maxsize=1)
 def get_classifier() -> Optional[Any]:
-    """Load and cache the zero-shot classification pipeline.
-
-    Returns ``None`` if transformers is missing or the model cannot be loaded,
-    which lets the classification agent use its keyword fallback.
-    """
     try:
         from transformers import pipeline
 
@@ -229,11 +203,6 @@ def get_classifier() -> Optional[Any]:
 
 @lru_cache(maxsize=1)
 def get_generator() -> Optional[Any]:
-    """Load and cache the text2text generation pipeline.
-
-    Returns ``None`` if transformers is missing or the model cannot be loaded,
-    which lets the response agent use its template fallback.
-    """
     try:
         from transformers import pipeline
 
@@ -244,11 +213,6 @@ def get_generator() -> Optional[Any]:
 
 
 def classification_agent(state: EmailState) -> EmailState:
-    """Classify the email into one of the configured categories.
-
-    Uses the Hugging Face zero-shot model when available. If the model is not
-    available, or inference fails, keyword-based classification is used.
-    """
     updated = dict(state)
     email = str(updated.get("email", "")).strip()
 
@@ -325,7 +289,6 @@ def classification_agent(state: EmailState) -> EmailState:
 
 
 def priority_agent(state: EmailState) -> EmailState:
-    """Assign High, Medium, or Low priority using keyword rules."""
     updated = dict(state)
     email = str(updated.get("email", ""))
     category = str(updated.get("category", "Other"))
@@ -362,7 +325,6 @@ def priority_agent(state: EmailState) -> EmailState:
 
 
 def _template_reply(category: str, priority: str) -> str:
-    """Build a category-based reply, adding urgency for High priority."""
     if priority == "High":
         priority_note = (
             " I understand this is urgent and will prioritize it right away."
@@ -377,11 +339,6 @@ def _template_reply(category: str, priority: str) -> str:
 
 
 def response_agent(state: EmailState) -> EmailState:
-    """Generate a short professional reply with a local model or templates.
-
-    The model output is only accepted when it is a non-empty string of at least
-    15 characters. Otherwise the category-based template fallback is used.
-    """
     updated = dict(state)
     email = str(updated.get("email", "")).strip()
     category = str(updated.get("category", "Other"))
